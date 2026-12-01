@@ -73,7 +73,7 @@ def clean_flights(df: DataFrame) -> DataFrame:
 
     df = df.withColumns({
         "FlightDate": F.to_date(F.col("FlightDate")),
-        "Cancelled": F.col("Cancelled").cast("int")
+        "Cancelled": F.col("Cancelled").cast("double").cast("int")
     })
 
     df = df.dropna(
@@ -99,10 +99,16 @@ def clean_weather(df: DataFrame) -> DataFrame:
         "alti"
     ]
 
+    numerical_features = [
+        column for column in numerical_features
+        if column in df.columns
+    ]
+
     df = df.select(
-        "station",
-        "valid",
-        "metar",
+        *[
+            column for column in ["airport", "station", "valid", "metar"]
+            if column in df.columns
+        ],
         *numerical_features
     )
 
@@ -111,12 +117,14 @@ def clean_weather(df: DataFrame) -> DataFrame:
         None
     )
 
-    df = df.withColumns({
-        column: F.col(column).cast("double")
-        for column in numerical_features
-    })
+    if numerical_features:
+        df = df.withColumns({
+            column: F.col(column).cast("double")
+            for column in numerical_features
+        })
 
-    df = df.withColumn({
+    df = df.withColumns({
+        "airport": F.upper(F.trim(F.col("airport"))),
         "station": F.upper(F.trim(F.col("station"))),
         "valid": F.to_timestamp("valid"),
         "metar": F.trim(F.col("metar"))
@@ -139,6 +147,6 @@ def save_data(df: DataFrame, output_path: Path) -> None:
 
     print(f"Dataset salvo em: {output_path}")
 
-save_data(df_flights, OUTPUT_FLIGHTS)
-save_data(df_weather, OUTPUT_WEATHER)
+save_data(clean_flights(df_flights), OUTPUT_FLIGHTS)
+save_data(clean_weather(df_weather), OUTPUT_WEATHER)
 # %%
