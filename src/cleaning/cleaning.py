@@ -1,0 +1,144 @@
+# %%
+
+import sys
+from pathlib import Path
+
+project_root = Path.cwd()
+while project_root != project_root.parent and not (project_root / "src" / "config" / "spark.py").exists():
+    project_root = project_root.parent
+
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from pyspark.sql import  DataFrame, functions as F
+
+from src.config.spark import get_spark_session
+from src.data.ingestion import load_data
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+RAW_FLIGHTS = PROJECT_ROOT / "data/raw/flights"
+RAW_WEATHER = PROJECT_ROOT / "data/raw/weather"
+
+OUTPUT_FLIGHTS = PROJECT_ROOT / "data/interim/flights"
+OUTPUT_WEATHER = PROJECT_ROOT / "data/interim/weather"
+
+spark = get_spark_session()
+
+df_flights = load_data(
+    spark, str(RAW_FLIGHTS)
+)
+df_weather = load_data(
+    spark, str(RAW_WEATHER)
+)
+
+# %%
+# Cleaning Flights DataFrame
+
+def clean_flights(df: DataFrame) -> DataFrame:
+
+    numerical_features = [
+        "Year",
+        "Month",
+        "DayofMonth",
+        "DayOfWeek",
+        "CRSDepTime",
+        "CRSArrTime",
+        "CRSElapsedTime",
+        "Distance"
+    ]
+
+    categorical_features = [
+        "Reporting_Airline",
+        "Origin",
+        "Dest"
+    ]
+
+    df = df.select(
+        *numerical_features,
+        *categorical_features,
+        "FlightDate",
+        "Cancelled",
+    )
+
+    df = df.withColumns({
+        column: F.col(column).cast("double")
+        for column in numerical_features
+    })
+
+    df = df.withColumns({
+        column: F.upper(F.trim(F.col(column)))
+        for column in categorical_features
+    })
+
+    df = df.withColumns({
+        "FlightDate": F.to_date(F.col("FlightDate")),
+        "Cancelled": F.col("Cancelled").cast("int")
+    })
+
+    df = df.dropna(
+        subset = ["FlightDate", "Cancelled", "Dest", "Origin"]
+    )
+
+    df = df.filter(F.col("Cancelled").isin([0, 1]))
+
+    return df
+# %%
+# Cleaning Weather DataFrame
+
+def clean_weather(df: DataFrame) -> DataFrame:
+
+    numerical_features = [
+        "tmpf",
+        "relh",
+        "sknt",
+        "gust",
+        "vsby",
+        "drct",
+        "dwpf",
+        "alti"
+    ]
+
+    df = df.select(
+        "station",
+        "valid",
+        "metar",
+        *numerical_features
+    )
+
+    df = df.replace(
+        ["M", "NA", "null", "NULL", "NaN", "nan", "NAN", ""],
+        None
+    )
+
+    df = df.withColumns({
+        column: F.col(column).cast("double")
+        for column in numerical_features
+    })
+
+    df = df.withColumn({
+        "station": F.upper(F.trim(F.col("station"))),
+        "valid": F.to_timestamp("valid"),
+        "metar": F.trim(F.col("metar"))
+    })
+
+    df = df.dropna(
+        subset = ["valid", "station"]
+    )
+
+    df = df.dropDuplicates()
+    
+    return df
+
+# %%
+def save_data(df: DataFrame, output_path: Path) -> None:
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    df.write.mode("overwrite").parquet(str(output_path))
+
+    print(f"Dataset salvo em: {output_path}")
+
+save_data(df_flights, OUTPUT_FLIGHTS)
+save_data(df_weather, OUTPUT_WEATHER)
+# %%
