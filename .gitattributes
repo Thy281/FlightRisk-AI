@@ -1,0 +1,2 @@
+data/raw/flights.csv filter=lfs diff=lfs merge=lfs -text
+data/raw/metar.csv filter=lfs diff=lfs merge=lfs -text
