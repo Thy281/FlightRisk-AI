@@ -26,11 +26,17 @@ def main():
             spark, "data/raw/weather/"
         )
 
+        airports = load_data(
+            spark, "data/raw/airports/"
+        )
+
         flights.printSchema()
         weather.printSchema()
+        airports.printSchema()
 
         flights.show(5)
         weather.show(5)
+        airports.show(5)
 
     finally:
         spark.stop()

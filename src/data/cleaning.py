@@ -13,15 +13,17 @@ if str(project_root) not in sys.path:
 from pyspark.sql import  DataFrame, functions as F
 
 from src.config.spark import get_spark_session
-from src.data.ingestion import load_data
+from src.data.ingestion import load_airports, load_data
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 RAW_FLIGHTS = PROJECT_ROOT / "data/raw/flights"
 RAW_WEATHER = PROJECT_ROOT / "data/raw/weather"
+RAW_AIRPORTS = PROJECT_ROOT / "data/raw/airports"
 
 OUTPUT_FLIGHTS = PROJECT_ROOT / "data/interim/flights"
 OUTPUT_WEATHER = PROJECT_ROOT / "data/interim/weather"
+OUTPUT_AIRPORTS = PROJECT_ROOT / "data/interim/airports"
 
 spark = get_spark_session()
 
@@ -30,6 +32,9 @@ df_flights = load_data(
 )
 df_weather = load_data(
     spark, str(RAW_WEATHER)
+)
+df_airports = load_airports(
+    spark, str(RAW_AIRPORTS)
 )
 
 # %%
@@ -139,6 +144,29 @@ def clean_weather(df: DataFrame) -> DataFrame:
     return df
 
 # %%
+# Cleaning Airport DataFrame
+
+def clean_airports(df: DataFrame) -> DataFrame:
+    
+    categorical_features = [
+        "IATA",
+        "TzDatabaseTimezone"
+    ]
+
+    df = (
+        df.select(*categorical_features)
+        .replace(["\\N", "", "null", "NULL", "NaN", "nan", "NAN"], None)
+        .withColumn("IATA", F.upper(F.trim(F.col("IATA"))))
+        .withColumn("TzDatabaseTimezone", F.trim(F.col("TzDatabaseTimezone")))
+        .dropna()
+        .dropDuplicates()
+    )
+
+    return df
+
+# %%
+# Cleaning and Saving DataFrames
+
 def save_data(df: DataFrame, output_path: Path) -> None:
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -149,4 +177,5 @@ def save_data(df: DataFrame, output_path: Path) -> None:
 
 save_data(clean_flights(df_flights), OUTPUT_FLIGHTS)
 save_data(clean_weather(df_weather), OUTPUT_WEATHER)
+save_data(clean_airports(df_airports), OUTPUT_AIRPORTS)
 # %%
