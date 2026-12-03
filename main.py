@@ -11,7 +11,7 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from src.config.spark import get_spark_session
-from src.data.ingestion import load_data
+from src.data.ingestion import load_airports, load_data
 
 def main():
 
@@ -26,7 +26,7 @@ def main():
             spark, "data/raw/weather/"
         )
 
-        airports = load_data(
+        airports = load_airports(
             spark, "data/raw/airports/"
         )
 
