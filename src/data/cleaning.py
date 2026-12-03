@@ -1,27 +1,16 @@
-# %%
+"""Etapa 1 - Limpeza: data/raw -> data/interim.
+
+Cada fonte é limpa sozinha. Nenhum join acontece aqui.
+"""
 
 from pathlib import Path
 
-from pyspark.sql import DataFrame, functions as F
+from pyspark.sql import DataFrame, SparkSession, functions as F
 
 from src.config import paths
 from src.config.spark import get_spark_session
 from src.data.ingestion import load_airports, load_data
 
-spark = get_spark_session()
-
-df_flights = load_data(
-    spark, str(paths.RAW_FLIGHTS)
-)
-df_weather = load_data(
-    spark, str(paths.RAW_WEATHER)
-)
-df_airports = load_airports(
-    spark, str(paths.RAW_AIRPORTS)
-)
-
-# %%
-# Cleaning Flights DataFrame
 
 def clean_flights(df: DataFrame) -> DataFrame:
 
@@ -71,8 +60,7 @@ def clean_flights(df: DataFrame) -> DataFrame:
     df = df.filter(F.col("Cancelled").isin([0, 1]))
 
     return df
-# %%
-# Cleaning Weather DataFrame
+
 
 def clean_weather(df: DataFrame) -> DataFrame:
 
@@ -126,8 +114,6 @@ def clean_weather(df: DataFrame) -> DataFrame:
     
     return df
 
-# %%
-# Cleaning Airport DataFrame
 
 def clean_airports(df: DataFrame) -> DataFrame:
     
@@ -147,8 +133,6 @@ def clean_airports(df: DataFrame) -> DataFrame:
 
     return df
 
-# %%
-# Cleaning and Saving DataFrames
 
 def save_data(df: DataFrame, output_path: Path) -> None:
 
@@ -158,7 +142,20 @@ def save_data(df: DataFrame, output_path: Path) -> None:
 
     print(f"Dataset salvo em: {output_path}")
 
-save_data(clean_flights(df_flights), paths.INTERIM_FLIGHTS)
-save_data(clean_weather(df_weather), paths.INTERIM_WEATHER)
-save_data(clean_airports(df_airports), paths.INTERIM_AIRPORTS)
-# %%
+
+def run(spark: SparkSession) -> None:
+    flights = load_data(spark, str(paths.RAW_FLIGHTS))
+    weather = load_data(spark, str(paths.RAW_WEATHER))
+    airports = load_airports(spark, str(paths.RAW_AIRPORTS))
+
+    save_data(clean_flights(flights), paths.INTERIM_FLIGHTS)
+    save_data(clean_weather(weather), paths.INTERIM_WEATHER)
+    save_data(clean_airports(airports), paths.INTERIM_AIRPORTS)
+
+
+if __name__ == "__main__":
+    spark = get_spark_session()
+    try:
+        run(spark)
+    finally:
+        spark.stop()

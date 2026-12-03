@@ -1,38 +1,45 @@
-# %%
+"""Executa o pipeline. Cada etapa lê a saída da anterior.
 
-from src.config import paths
+    python main.py                      # todas as etapas
+    python main.py integrate features   # só as etapas indicadas
+"""
+
+import argparse
+
 from src.config.spark import get_spark_session
-from src.data.ingestion import load_airports, load_data
+from src.data import cleaning, integration
+from src.features import engineering
 
-def main():
+STEPS = {
+    "clean": cleaning.run,          # data/raw       -> data/interim
+    "integrate": integration.run,   # data/interim   -> data/processed/abt
+    "features": engineering.run,    # processed/abt  -> data/processed/features
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "steps",
+        nargs="*",
+        help=f"Etapas a executar: {', '.join(STEPS)}. Padrão: todas.",
+    )
+    selected = parser.parse_args().steps or list(STEPS)
+
+    unknown = [name for name in selected if name not in STEPS]
+    if unknown:
+        parser.error(f"Etapa desconhecida: {', '.join(unknown)}")
 
     spark = get_spark_session()
 
     try:
-        flights = load_data(
-            spark, str(paths.RAW_FLIGHTS)
-        )
-
-        weather = load_data(
-            spark, str(paths.RAW_WEATHER)
-        )
-
-        airports = load_airports(
-            spark, str(paths.RAW_AIRPORTS)
-        )
-
-        flights.printSchema()
-        weather.printSchema()
-        airports.printSchema()
-
-        flights.show(5)
-        weather.show(5)
-        airports.show(5)
-
+        for name in STEPS:
+            if name in selected:
+                print(f"== Etapa: {name}")
+                STEPS[name](spark)
     finally:
         spark.stop()
 
 
 if __name__ == "__main__":
     main()
-# %%

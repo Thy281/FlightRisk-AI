@@ -1,27 +1,14 @@
+"""Etapa 3 - Features: data/processed/abt -> data/processed/features.
 
-# %%
-# Imports & Configuration
+Extrai variáveis do texto METAR (origem e destino) e do horário do voo.
+"""
 
-from pyspark.sql import DataFrame, Column
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from src.config import paths
 from src.config.spark import get_spark_session
 
-
-spark = get_spark_session()
-
-
-# %%
-# Load ABT
-
-df_abt = spark.read.parquet(str(paths.ABT))
-
-print(f"Original columns: {len(df_abt.columns)}")
-
-
-# %%
-# Auxiliary Functions
 
 def get_metar_body(prefix: str) -> Column:
     """Remove a seção de observações adicionais (RMK)."""
@@ -41,9 +28,6 @@ def safe_double(value: Column) -> Column:
         value.cast("double")
     )
 
-
-# %%
-# Wind Feature Extraction
 
 def extract_wind_features(
     df: DataFrame,
@@ -86,9 +70,6 @@ def extract_wind_features(
         )
     )
 
-
-# %%
-# Visibility Feature Extraction
 
 def extract_visibility_features(
     df: DataFrame,
@@ -151,9 +132,6 @@ def extract_visibility_features(
     )
 
 
-# %%
-# Temperature Feature Extraction
-
 def extract_temperature_features(
     df: DataFrame,
     prefix: str
@@ -190,9 +168,6 @@ def extract_temperature_features(
     )
 
 
-# %%
-# Altimeter Feature Extraction
-
 def extract_altimeter_features(
     df: DataFrame,
     prefix: str
@@ -228,9 +203,6 @@ def extract_altimeter_features(
         pressure
     )
 
-
-# %%
-# Cloud Feature Extraction
 
 def extract_cloud_features(
     df: DataFrame,
@@ -301,9 +273,6 @@ def extract_cloud_features(
     )
 
 
-# %%
-# Weather Phenomena Extraction
-
 def extract_weather_phenomena(
     df: DataFrame,
     prefix: str
@@ -367,9 +336,6 @@ def extract_weather_phenomena(
     return df
 
 
-# %%
-# Cyclical Weather Features
-
 def create_cyclical_weather_features(
     df: DataFrame,
     prefix: str
@@ -388,9 +354,6 @@ def create_cyclical_weather_features(
         )
     )
 
-
-# %%
-# Flight Feature Engineering
 
 def create_flight_features(
     df: DataFrame
@@ -455,9 +418,6 @@ def create_flight_features(
     )
 
 
-# %%
-# Complete METAR Feature Engineering
-
 def extract_metar_features(
     df: DataFrame,
     prefix: str
@@ -480,189 +440,33 @@ def extract_metar_features(
     return df
 
 
-# %%
-# Apply Feature Engineering
+def build_features(abt: DataFrame) -> DataFrame:
 
-df_abt = extract_metar_features(df_abt, "origin")
+    df = extract_metar_features(abt, "origin")
+    df = extract_metar_features(df, "dest")
+    df = create_flight_features(df)
 
-df_abt = extract_metar_features(df_abt, "dest")
-
-df_abt = create_flight_features(df_abt)
-
-print("Feature Engineering completed.")
-
-print(f"Total columns: {len(df_abt.columns)}")
+    return df
 
 
-# %%
-# Wind Feature Validation
+def run(spark: SparkSession) -> None:
+    abt = spark.read.parquet(str(paths.ABT))
 
-df_abt.select(
-    "origin_metar",
-    "origin_wind_direction",
-    "origin_wind_speed",
-    "origin_wind_gust",
-    "origin_variable_wind"
-).show(10, truncate=False)
+    build_features(abt).write.mode("overwrite").parquet(str(paths.FEATURES))
 
+    original_rows = abt.count()
+    processed_rows = spark.read.parquet(str(paths.FEATURES)).count()
 
-# %%
-# Visibility Feature Validation
+    assert original_rows == processed_rows, (
+        f"Features têm {processed_rows} linhas; a ABT tem {original_rows}"
+    )
 
-df_abt.select(
-    "origin_metar",
-    "origin_visibility",
-    "origin_visibility_below_limit",
-    "origin_visibility_above_limit"
-).show(10, truncate=False)
+    print(f"Features salvas em: {paths.FEATURES}")
 
 
-# %%
-# Temperature Feature Validation
-
-df_abt.select(
-    "origin_metar",
-    "origin_temperature",
-    "origin_dew_point",
-    "origin_dew_point_spread"
-).show(10, truncate=False)
-
-
-# %%
-# Altimeter & Cloud Feature Validation
-
-df_abt.select(
-    "origin_metar",
-    "origin_altimeter",
-    "origin_cloud_ceiling",
-    "origin_has_ceiling",
-    "origin_clear_sky"
-).show(10, truncate=False)
-
-
-# %%
-# Weather Phenomena Validation
-
-df_abt.select(
-    "origin_metar",
-    "origin_rain",
-    "origin_snow",
-    "origin_fog",
-    "origin_thunderstorm",
-    "origin_freezing_weather"
-).show(10, truncate=False)
-
-
-# %%
-# Descriptive Statistics
-
-numerical_features = [
-    "origin_wind_direction",
-    "origin_wind_speed",
-    "origin_wind_gust",
-    "origin_visibility",
-    "origin_temperature",
-    "origin_dew_point",
-    "origin_dew_point_spread",
-    "origin_altimeter",
-    "origin_cloud_ceiling",
-    "dest_wind_direction",
-    "dest_wind_speed",
-    "dest_wind_gust",
-    "dest_visibility",
-    "dest_temperature",
-    "dest_dew_point",
-    "dest_dew_point_spread",
-    "dest_altimeter",
-    "dest_cloud_ceiling"
-]
-
-df_abt.select(*numerical_features).describe().show()
-
-
-# %%
-# Missing Values Validation
-
-df_abt.select(
-    F.count("*").alias("total_flights"),
-
-    *[
-        F.count_if(
-            F.col(column).isNull()
-        ).alias(f"missing_{column}")
-
-        for column in numerical_features
-    ]
-).show(vertical=True, truncate=False)
-
-
-# %%
-# Data Quality Validation
-
-df_abt.select(
-    F.count("*").alias("total_flights"),
-
-    F.count_if(
-        F.col("origin_wind_speed") < 0
-    ).alias("invalid_origin_wind"),
-
-    F.count_if(
-        F.col("dest_wind_speed") < 0
-    ).alias("invalid_dest_wind"),
-
-    F.count_if(
-        F.col("origin_visibility") < 0
-    ).alias("invalid_origin_visibility"),
-
-    F.count_if(
-        F.col("dest_visibility") < 0
-    ).alias("invalid_dest_visibility"),
-
-    F.count_if(
-        F.col("origin_weather_time")
-        > F.col("prediction_timestamp")
-    ).alias("origin_leakage"),
-
-    F.count_if(
-        F.col("dest_weather_time")
-        > F.col("prediction_timestamp")
-    ).alias("dest_leakage")
-
-).show(vertical=True)
-
-
-# %%
-# Save Engineered Data
-
-df_abt.write.mode("overwrite").parquet(
-    str(paths.FEATURES)
-)
-
-print("Engineered data saved successfully.")
-
-
-# %%
-# Final Validation
-
-df_features = spark.read.parquet(
-    str(paths.FEATURES)
-)
-
-df_features.printSchema()
-
-original_rows = spark.read.parquet(str(paths.ABT)).count()
-processed_rows = df_features.count()
-
-print(f"Original rows: {original_rows}")
-print(f"Processed rows: {processed_rows}")
-print(f"Columns: {len(df_features.columns)}")
-
-assert original_rows == processed_rows, "Row count mismatch"
-
-print("Final validation completed successfully.")
-
-
-# %%
-# Stop Spark Session
-
-spark.stop()
+if __name__ == "__main__":
+    spark = get_spark_session()
+    try:
+        run(spark)
+    finally:
+        spark.stop()
