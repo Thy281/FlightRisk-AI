@@ -46,10 +46,10 @@ Execute a partir da raiz do projeto. Cada etapa lê a saída da anterior.
 | # | Comando | Lê | Grava |
 |---|---|---|---|
 | 1 | `python src/data/cleaning.py` | `data/raw/` | `data/interim/` |
-| 2 | `python src/data/integretion.py` | `data/interim/` | `data/processed/abt/` |
+| 2 | `python src/data/integration.py` | `data/interim/` | `data/processed/abt/` |
 | 3 | `python src/features/engineering.py` | `data/processed/abt/` | `data/processed/features/` |
 
-A análise exploratória está em `src/nootbooks/eda.py`.
+A análise exploratória está em `notebooks/01_eda_raw.py`.
 
 ## Estado do projeto
 
