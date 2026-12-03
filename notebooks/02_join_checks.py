@@ -29,7 +29,7 @@ df_airports.printSchema()
 
 df_flights.show(10)
 df_flights.select("Origin", "Dest").show(10)
-df_weather.select("station", "valid", "metar").show(10)
+df_weather.select("airport", "station", "valid", "metar").show(10)
 df_airports.select("IATA").show(10)
 
 # %%
@@ -43,8 +43,9 @@ flight_airports = (
     .distinct()
 )
 
+# O join usa a coluna "airport" (IATA), não "station" (ID da estação).
 weather_airports = (
-    df_weather.select(F.col("station").alias("airport"))
+    df_weather.select("airport")
     .distinct()
 )
 
