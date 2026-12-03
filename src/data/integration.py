@@ -144,10 +144,17 @@ def temporal_join(
     weather_events = (
         weather
         .filter(F.col("metar").isNotNull())
-        .groupBy("station", "valid")
+        # "airport" é o código IATA, o mesmo usado nos voos.
+        # "station" é o ID da estação e difere em 37 aeroportos
+        # (ex.: HNL -> PHNL, SJU -> TJSJ, AZA -> IWA).
+        .withColumn(
+            "airport",
+            F.coalesce(F.col("airport"), F.col("station"))
+        )
+        .groupBy("airport", "valid")
         .agg(F.max("metar").alias("metar"))
         .select(
-            F.col("station").alias("airport"),
+            F.col("airport"),
             F.col("valid").alias("event_time"),
             F.lit(0).alias("event_type"),
             F.struct(
