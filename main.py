@@ -1,15 +1,6 @@
 # %%
 
-import sys
-from pathlib import Path
-
-project_root = Path.cwd()
-while project_root != project_root.parent and not (project_root / "src" / "data" / "ingestion.py").exists():
-    project_root = project_root.parent
-
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
+from src.config import paths
 from src.config.spark import get_spark_session
 from src.data.ingestion import load_airports, load_data
 
@@ -19,15 +10,15 @@ def main():
 
     try:
         flights = load_data(
-            spark, "data/raw/flights/"
+            spark, str(paths.RAW_FLIGHTS)
         )
 
         weather = load_data(
-            spark, "data/raw/weather/"
+            spark, str(paths.RAW_WEATHER)
         )
 
         airports = load_airports(
-            spark, "data/raw/airports/"
+            spark, str(paths.RAW_AIRPORTS)
         )
 
         flights.printSchema()

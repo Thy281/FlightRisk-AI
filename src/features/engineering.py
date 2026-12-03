@@ -2,26 +2,12 @@
 # %%
 # Imports & Configuration
 
-import sys
-from pathlib import Path
-
-project_root = Path.cwd()
-while project_root != project_root.parent and not (project_root / "src" / "config" / "spark.py").exists():
-    project_root = project_root.parent
-
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
 from pyspark.sql import DataFrame, Column
 from pyspark.sql import functions as F
 
+from src.config import paths
 from src.config.spark import get_spark_session
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-ABT_PATH = PROJECT_ROOT / "data/processed/abt"
-FEATURES_PATH = PROJECT_ROOT / "data/processed/features"
 
 spark = get_spark_session()
 
@@ -29,7 +15,7 @@ spark = get_spark_session()
 # %%
 # Load ABT
 
-df_abt = spark.read.parquet(str(ABT_PATH))
+df_abt = spark.read.parquet(str(paths.ABT))
 
 print(f"Original columns: {len(df_abt.columns)}")
 
@@ -649,7 +635,7 @@ df_abt.select(
 # Save Engineered Data
 
 df_abt.write.mode("overwrite").parquet(
-    str(FEATURES_PATH)
+    str(paths.FEATURES)
 )
 
 print("Engineered data saved successfully.")
@@ -659,12 +645,12 @@ print("Engineered data saved successfully.")
 # Final Validation
 
 df_features = spark.read.parquet(
-    str(FEATURES_PATH)
+    str(paths.FEATURES)
 )
 
 df_features.printSchema()
 
-original_rows = spark.read.parquet(str(ABT_PATH)).count()
+original_rows = spark.read.parquet(str(paths.ABT)).count()
 processed_rows = df_features.count()
 
 print(f"Original rows: {original_rows}")

@@ -1,31 +1,15 @@
 # %%
 
-import sys
-from pathlib import Path
-
-project_root = Path.cwd()
-while project_root != project_root.parent and not (project_root / "src" / "config" / "spark.py").exists():
-    project_root = project_root.parent
-
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
 from pyspark.sql import  DataFrame, functions as F
 from pyspark.sql.window import Window
+from src.config import paths
 from src.config.spark import get_spark_session
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-FLIGHTS_PATH = PROJECT_ROOT / "data/interim/flights"
-WEATHER_PATH = PROJECT_ROOT / "data/interim/weather"
-AIRPORTS_PATH = PROJECT_ROOT / "data/interim/airports"
-OUTPUT_PATH = PROJECT_ROOT / "data/processed/abt"
 
 spark = get_spark_session()
 
-df_flights = spark.read.parquet(str(FLIGHTS_PATH))
-df_weather = spark.read.parquet(str(WEATHER_PATH))
-df_airports = spark.read.parquet(str(AIRPORTS_PATH))
+df_flights = spark.read.parquet(str(paths.INTERIM_FLIGHTS))
+df_weather = spark.read.parquet(str(paths.INTERIM_WEATHER))
+df_airports = spark.read.parquet(str(paths.INTERIM_AIRPORTS))
 
 # %%
 # Data Inspection
@@ -577,16 +561,14 @@ df_abt.groupBy(
 # %%
 # Save Processed Data
 
-ABT_PATH = PROJECT_ROOT / "data/processed/abt"
-
-df_abt.write.mode("overwrite").parquet(str(ABT_PATH))
+df_abt.write.mode("overwrite").parquet(str(paths.ABT))
 
 print("ABT saved successfully.")
 
 # %%
 # Validate Saved Data
 
-df_processed = spark.read.parquet(str(ABT_PATH))
+df_processed = spark.read.parquet(str(paths.ABT))
 
 df_processed.printSchema()
 

@@ -33,6 +33,10 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
+O `requirements.txt` também instala o projeto em modo editável (`-e .`). Assim `from src...` funciona em scripts, notebooks e testes, de qualquer pasta.
+
+Os caminhos de dados ficam em `src/config/paths.py`.
+
 O PySpark 4 precisa de Java 17 ou 21. No macOS com várias versões do Java:
 
 ```bash
