@@ -1,40 +1,23 @@
 # %%
 
-import sys
 from pathlib import Path
 
-project_root = Path.cwd()
-while project_root != project_root.parent and not (project_root / "src" / "config" / "spark.py").exists():
-    project_root = project_root.parent
+from pyspark.sql import DataFrame, functions as F
 
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
-from pyspark.sql import  DataFrame, functions as F
-
+from src.config import paths
 from src.config.spark import get_spark_session
 from src.data.ingestion import load_airports, load_data
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-RAW_FLIGHTS = PROJECT_ROOT / "data/raw/flights"
-RAW_WEATHER = PROJECT_ROOT / "data/raw/weather"
-RAW_AIRPORTS = PROJECT_ROOT / "data/raw/airports"
-
-OUTPUT_FLIGHTS = PROJECT_ROOT / "data/interim/flights"
-OUTPUT_WEATHER = PROJECT_ROOT / "data/interim/weather"
-OUTPUT_AIRPORTS = PROJECT_ROOT / "data/interim/airports"
 
 spark = get_spark_session()
 
 df_flights = load_data(
-    spark, str(RAW_FLIGHTS)
+    spark, str(paths.RAW_FLIGHTS)
 )
 df_weather = load_data(
-    spark, str(RAW_WEATHER)
+    spark, str(paths.RAW_WEATHER)
 )
 df_airports = load_airports(
-    spark, str(RAW_AIRPORTS)
+    spark, str(paths.RAW_AIRPORTS)
 )
 
 # %%
@@ -175,7 +158,7 @@ def save_data(df: DataFrame, output_path: Path) -> None:
 
     print(f"Dataset salvo em: {output_path}")
 
-save_data(clean_flights(df_flights), OUTPUT_FLIGHTS)
-save_data(clean_weather(df_weather), OUTPUT_WEATHER)
-save_data(clean_airports(df_airports), OUTPUT_AIRPORTS)
+save_data(clean_flights(df_flights), paths.INTERIM_FLIGHTS)
+save_data(clean_weather(df_weather), paths.INTERIM_WEATHER)
+save_data(clean_airports(df_airports), paths.INTERIM_AIRPORTS)
 # %%

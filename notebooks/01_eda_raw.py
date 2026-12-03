@@ -1,22 +1,18 @@
 # %%
 from pathlib import Path
-import sys
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 from pyspark.sql import DataFrame, SparkSession, functions as F
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
+from src.config import paths
 from src.config.spark import get_spark_session
 from src.data.ingestion import load_data
 
 DATASETS = {
-    "Voos": PROJECT_ROOT / "data" / "raw" / "flights" / "flights.csv",
-    "Clima": PROJECT_ROOT / "data" / "raw" / "weather" / "weather.csv",
+    "Voos": paths.RAW_FLIGHTS / "flights.csv",
+    "Clima": paths.RAW_WEATHER / "weather.csv",
 }
 
 
