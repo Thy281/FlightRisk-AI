@@ -69,6 +69,14 @@ notebooks/   inspeção e gráficos; não grava dados
   03_feature_checks.py  features extraídas do METAR
 ```
 
+## Testes
+
+```bash
+pytest
+```
+
+Os testes cobrem as regex de METAR, o join temporal (sem vazamento, uma linha por voo) e a limpeza. Eles usam dados pequenos criados em memória e não precisam dos CSV.
+
 ## Estado do projeto
 
 - [x] Limpeza
