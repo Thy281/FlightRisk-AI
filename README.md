@@ -1,13 +1,65 @@
 # FlightRisk-AI
 
-Ambiente local de Machine Learning com Python 3.11, PySpark, MLflow, bibliotecas de NLP e Jupyter.
+Prevê o cancelamento de voos domésticos dos EUA **2 horas antes da partida**, com dados de voos e clima.
+
+## Fontes de dados
+
+| Fonte | Arquivo | Papel |
+|---|---|---|
+| Voos (BTS On-Time) | `data/raw/flights/flights.csv` | Tabela principal. Uma linha por voo. Contém o alvo `Cancelled`. |
+| Aeroportos (OpenFlights) | `data/raw/airports/airports.dat` | Dicionário. Liga o código IATA ao fuso horário. |
+| Clima (METAR) | `data/raw/weather/weather.csv` | Série temporal por estação. |
+
+```
+voos ──(IATA)──> aeroportos      : horário local -> UTC
+voos ──(aeroporto + horário)──> clima : último METAR antes da previsão
+```
+
+A tabela final tem sempre uma linha por voo.
+
+## Instalação
+
+Os CSV brutos usam Git LFS. Sem este passo, os arquivos são só ponteiros de 134 bytes:
+
+```bash
+git lfs install
+git lfs pull
+```
 
 Crie o ambiente com Python 3.11 e instale as dependências:
 
 ```bash
-/opt/homebrew/bin/python3.11 -m venv .venv
+python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
+
+O PySpark 4 precisa de Java 17 ou 21. No macOS com várias versões do Java:
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+```
+
+## Ordem de execução
+
+Execute a partir da raiz do projeto. Cada etapa lê a saída da anterior.
+
+| # | Comando | Lê | Grava |
+|---|---|---|---|
+| 1 | `python src/data/cleaning.py` | `data/raw/` | `data/interim/` |
+| 2 | `python src/data/integretion.py` | `data/interim/` | `data/processed/abt/` |
+| 3 | `python src/features/engineering.py` | `data/processed/abt/` | `data/processed/features/` |
+
+A análise exploratória está em `src/nootbooks/eda.py`.
+
+## Estado do projeto
+
+- [x] Limpeza
+- [x] Integração (join temporal sem vazamento)
+- [x] Features de METAR
+- [ ] Divisão treino/teste por data
+- [ ] Modelo baseline e avaliação
+
+## Notebooks
 
 Para abrir o JupyterLab:
 
@@ -15,10 +67,4 @@ Para abrir o JupyterLab:
 .venv/bin/jupyter lab
 ```
 
-No VS Code, selecione `.venv/bin/python` como interpretador e kernel dos notebooks. Para usar o PySpark localmente, selecione Java 21 se a máquina tiver várias versões do Java:
-
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-```
-
-Os modelos de idioma do spaCy e os recursos do NLTK devem ser baixados conforme a necessidade da análise.
+No VS Code, selecione `.venv/bin/python` como interpretador. Os arquivos com `# %%` executam como células.
