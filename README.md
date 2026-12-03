@@ -69,6 +69,28 @@ notebooks/   inspeção e gráficos; não grava dados
   03_feature_checks.py  features extraídas do METAR
 ```
 
+## Treinamento e MLflow
+
+Após gerar as features, execute o treinamento de classificação com uma data de corte explícita:
+
+```bash
+.venv/bin/python src/models/traning/train.py --model logistic_regression --test-start 2025-03-01
+```
+
+Voos anteriores à data de corte entram no treino; voos a partir dela entram no teste. O pré-processamento é ajustado apenas no treino. Os dois conjuntos precisam conter as classes 0 e 1.
+
+Use `--model random_forest`, `--model naive_bayes`, `--model gbt` ou `--model all` para os outros classificadores. Cada modelo gera uma execução no experimento `FlightRisk-Cancellation`.
+
+O MLflow registra `f1`, `recall` e `precision` da classe 1 (cancelamento), `roc_auc` (área sob a curva ROC), `pr_auc`, contagens da matriz de confusão, hiperparâmetros, datas e tamanho dos conjuntos, atributos e o pipeline completo. Quando nenhuma previsão é positiva, precision e F1 são registrados como zero. ROC AUC usa os escores do modelo, não as classes previstas.
+
+Por padrão, o tracking usa `mlflow.db` na raiz do projeto. `--tracking-uri` ou a variável `MLFLOW_TRACKING_URI` permitem usar outro servidor. Para consultar as execuções locais, rode na raiz:
+
+```bash
+.venv/bin/mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001
+```
+
+Abra http://127.0.0.1:5001. O teste deve ser usado para a avaliação final; para escolher hiperparâmetros, separe uma validação temporal dentro do treino.
+
 ## Testes
 
 ```bash
@@ -82,8 +104,8 @@ Os testes cobrem as regex de METAR, o join temporal (sem vazamento, uma linha po
 - [x] Limpeza
 - [x] Integração (join temporal sem vazamento)
 - [x] Features de METAR
-- [ ] Divisão treino/teste por data
-- [ ] Modelo baseline e avaliação
+- [x] Divisão treino/teste por data
+- [x] Código de treinamento baseline e avaliação com MLflow (validado com dados pequenos)
 
 ## Notebooks
 
