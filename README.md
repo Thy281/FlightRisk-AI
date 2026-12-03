@@ -47,13 +47,27 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 Execute a partir da raiz do projeto. Cada etapa lê a saída da anterior.
 
-| # | Comando | Lê | Grava |
-|---|---|---|---|
-| 1 | `python src/data/cleaning.py` | `data/raw/` | `data/interim/` |
-| 2 | `python src/data/integration.py` | `data/interim/` | `data/processed/abt/` |
-| 3 | `python src/features/engineering.py` | `data/processed/abt/` | `data/processed/features/` |
+```bash
+python main.py                      # todas as etapas
+python main.py integrate features   # só as etapas indicadas
+```
 
-A análise exploratória está em `notebooks/01_eda_raw.py`.
+| # | Etapa | Código | Lê | Grava |
+|---|---|---|---|---|
+| 1 | `clean` | `src/data/cleaning.py` | `data/raw/` | `data/interim/` |
+| 2 | `integrate` | `src/data/integration.py` | `data/interim/` | `data/processed/abt/` |
+| 3 | `features` | `src/features/engineering.py` | `data/processed/abt/` | `data/processed/features/` |
+
+## Estrutura
+
+```
+src/         só funções; nada executa ao importar
+main.py      executa as etapas em ordem
+notebooks/   inspeção e gráficos; não grava dados
+  01_eda_raw.py         dados brutos
+  02_join_checks.py     cobertura de aeroportos, fuso e join de clima
+  03_feature_checks.py  features extraídas do METAR
+```
 
 ## Estado do projeto
 
